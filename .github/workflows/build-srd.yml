@@ -42,7 +42,7 @@ jobs:
       - name: Configure CMake
         shell: pwsh
         run: |
-          cmake -S . --preset skyrim
+          cmake -S . --preset skyrim -DBUILD_TESTS=OFF
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Compile SRD
