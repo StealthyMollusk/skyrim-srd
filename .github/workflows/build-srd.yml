@@ -1,0 +1,73 @@
+name: Build patched SRD
+
+on:
+  push:
+    branches:
+      - linux-path-fix
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+
+    steps:
+      - name: Checkout SRD
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up vcpkg
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+
+          $manifest = Get-Content vcpkg.json -Raw | ConvertFrom-Json
+          $baseline = $manifest.'builtin-baseline'
+          $root = "$env:RUNNER_TEMP\vcpkg-srd"
+
+          git clone --filter=blob:none https://github.com/microsoft/vcpkg.git $root
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          git -C $root checkout $baseline
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          & "$root\bootstrap-vcpkg.bat" -disableMetrics
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          "VCPKG_ROOT=$root" >> $env:GITHUB_ENV
+
+      - name: Configure CMake
+        shell: pwsh
+        run: |
+          cmake -S . --preset skyrim
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Compile SRD
+        shell: pwsh
+        run: |
+          cmake --build build/skyrim --config Release --parallel
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Verify output
+        shell: pwsh
+        run: |
+          $dll = "build/skyrim/Release/SoundRecordDistributor.dll"
+
+          if (!(Test-Path $dll)) {
+            throw "Expected DLL was not generated"
+          }
+
+          Get-Item $dll
+          Get-FileHash $dll -Algorithm SHA256
+
+      - name: Upload compiled DLL
+        uses: actions/upload-artifact@v4
+        with:
+          name: SoundRecordDistributor-Linux-Fix
+          path: |
+            build/skyrim/Release/SoundRecordDistributor.dll
+            build/skyrim/Release/SoundRecordDistributor.pdb
+          if-no-files-found: error

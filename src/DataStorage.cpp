@@ -77,7 +77,11 @@ DataStorage::ScanConfigDirectory()
 
 	logger::info("\nScanning {} for configs ending with _SRD.json/.jsonc/.yaml...", folder);
 
-	for (const auto& entry : std::filesystem::directory_iterator(folder)) {
+	const std::filesystem::path scanRoot{"Data"};
+
+    logger::info("SRD Linux path fix active");
+
+    for (const auto& entry : std::filesystem::directory_iterator(scanRoot)) {
 		if (!entry.exists() || entry.path().empty()) {
 			continue;
 		}
@@ -92,7 +96,10 @@ DataStorage::ScanConfigDirectory()
 			continue;
 		}
 
-		const auto path = entry.path().string();
+		// Reconstruct the path rather than trusting
+        // the directory component returned by the iterator.
+        const auto path =
+            (scanRoot / entry.path().filename()).string();
 
 		// Old logic: plugin configs contain ".es"
 		if (stem.contains(".es")) {
