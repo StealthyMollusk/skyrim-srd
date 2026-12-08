@@ -38,6 +38,7 @@
     {
       "name": "spdlog",
       "version>=": "1.16.0"
-    }
+    },
+    "rapidcsv"
   ]
 }
